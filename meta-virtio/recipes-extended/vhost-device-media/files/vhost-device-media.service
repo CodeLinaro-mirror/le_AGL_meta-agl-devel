@@ -1,0 +1,26 @@
+[Unit]
+Description=Vhost-user Media backend
+Documentation=https://github.com/rust-vmm/vhost-device
+After=local-fs.target
+Requires=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/vhost-device-media-launcher.sh
+# Do not report the unit as started until the vhost-user socket exists.
+ExecStartPost=/bin/sh -c 'i=0; while [ ! -S /run/vhost-user/media.sock ]; do i=$((i+1)); [ $i -ge 300 ] && exit 1; sleep 0.1; done'
+Restart=on-failure
+RestartSec=1
+User=root
+RuntimeDirectory=vhost-user
+RuntimeDirectoryMode=0755
+# /run/vhost-user is shared by vhost-device-rtc and vhost-device-media.
+# Keep it when this unit stops, or the other unit's socket is removed.
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

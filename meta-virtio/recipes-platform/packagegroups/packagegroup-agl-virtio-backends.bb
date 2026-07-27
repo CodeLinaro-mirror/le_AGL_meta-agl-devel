@@ -4,4 +4,5 @@ inherit packagegroup
 
 RDEPENDS:${PN} = " \
     vhost-device-rtc \
+    vhost-device-media \
 "

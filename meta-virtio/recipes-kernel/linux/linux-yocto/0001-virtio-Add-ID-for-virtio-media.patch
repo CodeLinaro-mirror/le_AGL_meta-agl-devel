@@ -1,0 +1,32 @@
+From 2187be212179243f33da1271248571aca3e99a3f Mon Sep 17 00:00:00 2001
+From: Albert Esteve <aesteve@redhat.com>
+Date: Tue, 10 Mar 2026 09:40:46 +0100
+Subject: [PATCH] virtio: Add ID for virtio media
+
+Add VIRTIO_ID_MEDIA definition for virtio-media.
+
+Signed-off-by: Albert Esteve <aesteve@redhat.com>
+Message-ID: <20260310-virtio-media-id-v1-1-be211bcf682b@redhat.com>
+Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+
+Upstream-Status: Backport [https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=2187be212179243f33da1271248571aca3e99a3f]
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+---
+ include/uapi/linux/virtio_ids.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/include/uapi/linux/virtio_ids.h b/include/uapi/linux/virtio_ids.h
+index 6c12db16faa3..f9056af0c622 100644
+--- a/include/uapi/linux/virtio_ids.h
++++ b/include/uapi/linux/virtio_ids.h
+@@ -69,6 +69,7 @@
+ #define VIRTIO_ID_BT			40 /* virtio bluetooth */
+ #define VIRTIO_ID_GPIO			41 /* virtio gpio */
+ #define VIRTIO_ID_SPI			45 /* virtio spi */
++#define VIRTIO_ID_MEDIA			48 /* virtio media */
+ 
+ /*
+  * Virtio Transitional IDs
+-- 
+2.34.1
+
