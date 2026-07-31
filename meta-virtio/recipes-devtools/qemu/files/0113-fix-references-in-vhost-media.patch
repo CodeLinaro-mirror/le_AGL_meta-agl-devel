@@ -1,0 +1,89 @@
+From 1e2fc59de2a42afe0c96ade13a2944996d06666f Mon Sep 17 00:00:00 2001
+From: Albert Esteve <aesteve@redhat.com>
+Date: Mon, 18 Aug 2025 11:54:31 +0200
+Subject: [PATCH 113/113] fix references in vhost-media
+
+Signed-off-by: Albert Esteve <aesteve@redhat.com>
+
+Upstream-Status: Inappropriate [taken from the development branch https://github.com/aesteve-rh/qemu/tree/virtio-media, superseded by https://lore.kernel.org/qemu-devel/20260901-virtio-media-v2-0-bd3cc9347ab9@redhat.com/]
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+---
+ hw/display/vhost-user-media-pci.c | 4 ++--
+ hw/display/vhost-user-media.c     | 8 +++++---
+ hw/virtio/vhost-user-media.h      | 2 +-
+ hw/virtio/virtio.c                | 2 +-
+ 4 files changed, 9 insertions(+), 7 deletions(-)
+
+diff --git a/hw/display/vhost-user-media-pci.c b/hw/display/vhost-user-media-pci.c
+index 5674e1ba79..6ba03f79f9 100644
+--- a/hw/display/vhost-user-media-pci.c
++++ b/hw/display/vhost-user-media-pci.c
+@@ -58,7 +58,7 @@ static void vumedia_pci_realize(VirtIOPCIProxy *vpci_dev, Error **errp)
+     memory_region_init(&dev->cachebar, OBJECT(vpci_dev),
+                        "vhost-media-pci-cachebar", CACHE_SIZE);
+     memory_region_add_subregion(&dev->cachebar, 0,
+-                                QSIMPLEQ_LAST(&vdev->shmem_list, VirtSharedMemory, entry)->mr);
++                                &QSIMPLEQ_LAST(&vdev->shmem_list, VirtioSharedMemory, entry)->mr);
+     virtio_pci_add_shm_cap(vpci_dev, VIRTIO_MEDIA_PCI_CACHE_BAR, 0,
+                             CACHE_SIZE, VIRTIO_MEDIA_PCI_SHMCAP_ID_CACHE);
+ 
+diff --git a/hw/display/vhost-user-media.c b/hw/display/vhost-user-media.c
+index aad3bdcd69..6ba5e3425a 100644
+--- a/hw/display/vhost-user-media.c
++++ b/hw/display/vhost-user-media.c
+@@ -2,7 +2,7 @@
+  * Vhost-user Media device
+  *
+  * Copyright Red Hat, Inc. 2024
+- * 
++ *
+  * This is the boilerplate for instantiating a vhost-user device
+  * implementing a virtio-media device.
+  *
+@@ -295,6 +295,7 @@ static void vhost_user_media_device_realize(DeviceState *dev, Error **errp)
+     VirtIODevice *vdev = VIRTIO_DEVICE(dev);
+     VHostUserMEDIA *media = VHOST_USER_MEDIA(dev);
+     int ret;
++    VirtioSharedMemory *shmem;
+ 
+     if (!media->conf.chardev.chr) {
+         error_setg(errp, "vhost-user-media: chardev is mandatory");
+@@ -307,7 +308,8 @@ static void vhost_user_media_device_realize(DeviceState *dev, Error **errp)
+ 
+     virtio_init(vdev, VIRTIO_ID_MEDIA, sizeof(struct virtio_media_config));
+ 
+-    memory_region_init(virtio_new_shmem_region(vdev, 0)->mr, OBJECT(vdev),
++    shmem = virtio_new_shmem_region(vdev, 0, CACHE_SIZE);
++    memory_region_init(&shmem->mr, OBJECT(vdev),
+                        "virtio-media-cache", CACHE_SIZE);
+ 
+     /* one command queue and one event queue */
+diff --git a/hw/virtio/vhost-user-media.h b/hw/virtio/vhost-user-media.h
+index eb010d6eaf..8e652bc408 100644
+--- a/hw/virtio/vhost-user-media.h
++++ b/hw/virtio/vhost-user-media.h
+@@ -27,7 +27,7 @@ struct virtio_media_config {
+ };
+ 
+ typedef struct {
+-    CharBackend chardev;
++    CharFrontend chardev;
+     struct virtio_media_config config;
+ } VHostUserMEDIAConf;
+ 
+diff --git a/hw/virtio/virtio.c b/hw/virtio/virtio.c
+index ae6e6d5013..1c1079b439 100644
+--- a/hw/virtio/virtio.c
++++ b/hw/virtio/virtio.c
+@@ -199,7 +199,7 @@ const char *virtio_device_names[] = {
+     [VIRTIO_ID_BT] = "virtio-bluetooth",
+     [VIRTIO_ID_GPIO] = "virtio-gpio",
+     [VIRTIO_ID_SPI] = "virtio-spi",
+-    [VIRTIO_ID_MEDIA] = "virtio-media"
++    [VIRTIO_ID_MEDIA] = "virtio-media",
+ };
+ 
+ static const char *virtio_id_to_name(uint16_t device_id)
+-- 
+2.34.1
+

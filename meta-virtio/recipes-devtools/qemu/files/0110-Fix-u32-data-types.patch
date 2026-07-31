@@ -1,0 +1,157 @@
+From a3220bb25522cd90f1cfbdc7114389bbcb383e9d Mon Sep 17 00:00:00 2001
+From: Albert Esteve <aesteve@redhat.com>
+Date: Thu, 9 May 2024 09:08:00 +0200
+Subject: [PATCH 110/113] Fix u32 data types
+
+Signed-off-by: Albert Esteve <aesteve@redhat.com>
+
+Upstream-Status: Inappropriate [taken from the development branch https://github.com/aesteve-rh/qemu/tree/virtio-media, superseded by https://lore.kernel.org/qemu-devel/20260901-virtio-media-v2-0-bd3cc9347ab9@redhat.com/]
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+---
+ hw/virtio/vhost-user-media.h                  |  8 ++--
+ include/standard-headers/linux/virtio_media.h | 40 +++++++++----------
+ 2 files changed, 24 insertions(+), 24 deletions(-)
+
+diff --git a/hw/virtio/vhost-user-media.h b/hw/virtio/vhost-user-media.h
+index 3a93334f17..eb010d6eaf 100644
+--- a/hw/virtio/vhost-user-media.h
++++ b/hw/virtio/vhost-user-media.h
+@@ -10,7 +10,7 @@
+ #define _VHOST_USER_MEDIA_H_
+ 
+ #include "standard-headers/linux/virtio_ids.h"
+-//#include "standard-headers/linux/virtio_media.h"
++#include "standard-headers/linux/virtio_media.h"
+ #include "hw/virtio/virtio.h"
+ #include "hw/virtio/vhost.h"
+ #include "hw/virtio/vhost-user.h"
+@@ -21,9 +21,9 @@
+         OBJECT_CHECK(VHostUserMEDIA, (obj), TYPE_VHOST_USER_MEDIA)
+ 
+ struct virtio_media_config {
+-    __le32 device_caps;
+-    __le32 device_type;
+-    __u8 card[32];
++    uint32_t device_caps;
++    uint32_t device_type;
++    uint8_t card[32];
+ };
+ 
+ typedef struct {
+diff --git a/include/standard-headers/linux/virtio_media.h b/include/standard-headers/linux/virtio_media.h
+index 2404a596fd..5bfd04349c 100644
+--- a/include/standard-headers/linux/virtio_media.h
++++ b/include/standard-headers/linux/virtio_media.h
+@@ -22,8 +22,8 @@
+  * @__padding: must be set to zero by the guest.
+  */
+ struct virtio_media_cmd_header {
+-	u32 cmd;
+-	u32 __padding;
++	uint32_t cmd;
++	uint32_t __padding;
+ };
+ 
+ /**
+@@ -34,8 +34,8 @@ struct virtio_media_cmd_header {
+  * @__padding: must be set to zero by the device.
+  */
+ struct virtio_media_resp_header {
+-	u32 status;
+-	u32 __padding;
++	uint32_t status;
++	uint32_t __padding;
+ };
+ 
+ /**
+@@ -65,8 +65,8 @@ struct virtio_media_cmd_open {
+  */
+ struct virtio_media_resp_open {
+ 	struct virtio_media_resp_header hdr;
+-	u32 session_id;
+-	u32 __padding;
++	uint32_t session_id;
++	uint32_t __padding;
+ };
+ 
+ /**
+@@ -88,8 +88,8 @@ struct virtio_media_resp_open {
+  */
+ struct virtio_media_cmd_close {
+ 	struct virtio_media_cmd_header hdr;
+-	u32 session_id;
+-	u32 __padding;
++	uint32_t session_id;
++	uint32_t __padding;
+ };
+ 
+ /**
+@@ -127,8 +127,8 @@ struct virtio_media_cmd_close {
+  */
+ struct virtio_media_cmd_ioctl {
+ 	struct virtio_media_cmd_header hdr;
+-	u32 session_id;
+-	u32 code;
++	uint32_t session_id;
++	uint32_t code;
+ };
+ 
+ /**
+@@ -153,9 +153,9 @@ struct virtio_media_resp_ioctl {
+  */
+ struct virtio_media_cmd_mmap {
+ 	struct virtio_media_cmd_header hdr;
+-	u32 session_id;
+-	u32 flags;
+-	u64 offset;
++	uint32_t session_id;
++	uint32_t flags;
++	uint64_t offset;
+ };
+ 
+ /**
+@@ -167,8 +167,8 @@ struct virtio_media_cmd_mmap {
+  */
+ struct virtio_media_resp_mmap {
+ 	struct virtio_media_resp_header hdr;
+-	u64 addr;
+-	u64 len;
++	uint64_t addr;
++	uint64_t len;
+ };
+ 
+ /**
+@@ -184,7 +184,7 @@ struct virtio_media_resp_mmap {
+  */
+ struct virtio_media_cmd_munmap {
+ 	struct virtio_media_cmd_header hdr;
+-	u64 guest_addr;
++	uint64_t guest_addr;
+ };
+ 
+ /**
+@@ -207,8 +207,8 @@ struct virtio_media_resp_munmap {
+  * @session_id: ID of the session the event applies to.
+  */
+ struct virtio_media_event_header {
+-	u32 event;
+-	u32 session_id;
++	uint32_t event;
++	uint32_t session_id;
+ };
+ 
+ /**
+@@ -221,8 +221,8 @@ struct virtio_media_event_header {
+  */
+ struct virtio_media_event_error {
+ 	struct virtio_media_event_header hdr;
+-	u32 errno;
+-	u32 __padding;
++	//uint32_t errno;
++	uint32_t __padding;
+ };
+ 
+ /**
+-- 
+2.34.1
+

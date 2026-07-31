@@ -1,0 +1,41 @@
+From 05f8436e15dbbe699209eacbe7cf82c4ef413c83 Mon Sep 17 00:00:00 2001
+From: Albert Esteve <aesteve@redhat.com>
+Date: Mon, 17 Feb 2025 15:40:48 +0100
+Subject: [PATCH 102/113] vhost_user.rst: Align VhostUserMsg excerpt members
+
+Add missing members to the VhostUserMsg excerpt in
+the vhost-user spec documentation.
+
+Reviewed-by: David Hildenbrand <david@redhat.com>
+Reviewed-by: Stefan Hajnoczi <stefanha@redhat.com>
+Signed-off-by: Albert Esteve <aesteve@redhat.com>
+
+Upstream-Status: Submitted [https://lore.kernel.org/qemu-devel/20250217164012.246727-1-aesteve@redhat.com/]
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+---
+ docs/interop/vhost-user.rst | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/docs/interop/vhost-user.rst b/docs/interop/vhost-user.rst
+index 93a9c8df2b..17a68a62eb 100644
+--- a/docs/interop/vhost-user.rst
++++ b/docs/interop/vhost-user.rst
+@@ -366,11 +366,15 @@ In QEMU the vhost-user message is implemented with the following struct:
+           struct vhost_vring_state state;
+           struct vhost_vring_addr addr;
+           VhostUserMemory memory;
++          VhostUserMemRegMsg mem_reg;
+           VhostUserLog log;
+           struct vhost_iotlb_msg iotlb;
+           VhostUserConfig config;
++          VhostUserCryptoSession session;
+           VhostUserVringArea area;
+           VhostUserInflight inflight;
++          VhostUserShared object;
++          VhostUserTransferDeviceState transfer_state;
+       };
+   } QEMU_PACKED VhostUserMsg;
+ 
+-- 
+2.34.1
+

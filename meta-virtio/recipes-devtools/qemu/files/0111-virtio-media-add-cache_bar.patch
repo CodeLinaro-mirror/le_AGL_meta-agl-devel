@@ -1,0 +1,124 @@
+From 1cc660a0b1f97c8bdebeadeda1092aa3563938ea Mon Sep 17 00:00:00 2001
+From: Albert Esteve <aesteve@redhat.com>
+Date: Wed, 29 May 2024 11:25:11 +0200
+Subject: [PATCH 111/113] virtio-media: add cache_bar
+
+Signed-off-by: Albert Esteve <aesteve@redhat.com>
+
+Upstream-Status: Inappropriate [taken from the development branch https://github.com/aesteve-rh/qemu/tree/virtio-media, superseded by https://lore.kernel.org/qemu-devel/20260901-virtio-media-v2-0-bd3cc9347ab9@redhat.com/]
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+---
+ hw/display/vhost-user-media-pci.c | 32 ++++++++++++++++++++++++++++---
+ hw/display/vhost-user-media.c     | 20 +++++++++++++++++++
+ 2 files changed, 49 insertions(+), 3 deletions(-)
+
+diff --git a/hw/display/vhost-user-media-pci.c b/hw/display/vhost-user-media-pci.c
+index bd3b281a51..d4c524eb9c 100644
+--- a/hw/display/vhost-user-media-pci.c
++++ b/hw/display/vhost-user-media-pci.c
+@@ -7,13 +7,21 @@
+  */
+ 
+ #include "qemu/osdep.h"
++#include "qemu/error-report.h"
+ #include "hw/qdev-properties.h"
+ #include "hw/virtio/vhost-user-media.h"
+ #include "hw/virtio/virtio-pci.h"
+ 
++#define VIRTIO_MEDIA_PCI_CACHE_BAR 2
++
++#define VIRTIO_MEDIA_PCI_SHMCAP_ID_CACHE 0
++
++#define CACHE_SIZE 1ull << 30
++
+ struct VHostUserMEDIAPCI {
+     VirtIOPCIProxy parent_obj;
+     VHostUserMEDIA vdev;
++    MemoryRegion cachebar;
+ };
+ 
+ typedef struct VHostUserMEDIAPCI VHostUserMEDIAPCI;
+@@ -34,14 +42,32 @@ static Property vumedia_pci_properties[] = {
+ static void vumedia_pci_realize(VirtIOPCIProxy *vpci_dev, Error **errp)
+ {
+     VHostUserMEDIAPCI *dev = VHOST_USER_MEDIA_PCI(vpci_dev);
+-    DeviceState *vdev = DEVICE(&dev->vdev);
++    DeviceState *dev_state = DEVICE(&dev->vdev);
++    VirtIODevice *vdev = VIRTIO_DEVICE(dev_state);
+ 
+     if (vpci_dev->nvectors == DEV_NVECTORS_UNSPECIFIED) {
+         vpci_dev->nvectors = 1;
+     }
+ 
+-    qdev_set_parent_bus(vdev, BUS(&vpci_dev->bus), errp);
+-    object_property_set_bool(OBJECT(vdev), "realized", true, errp);
++    qdev_set_parent_bus(dev_state, BUS(&vpci_dev->bus), errp);
++    object_property_set_bool(OBJECT(dev_state), "realized", true, errp);
++
++    /*
++     * The bar starts with the data cache
++     * followed by the metadata cache.
++     */
++    memory_region_init(&dev->cachebar, OBJECT(vpci_dev),
++                       "vhost-media-pci-cachebar", CACHE_SIZE);
++    memory_region_add_subregion(&dev->cachebar, 0, &vdev->shmem_list[vdev->n_shmem_regions - 1]);
++    virtio_pci_add_shm_cap(vpci_dev, VIRTIO_MEDIA_PCI_CACHE_BAR, 0,
++                            CACHE_SIZE, VIRTIO_MEDIA_PCI_SHMCAP_ID_CACHE);
++
++    /* After 'realized' so the memory region exists */
++    pci_register_bar(&vpci_dev->pci_dev, VIRTIO_MEDIA_PCI_CACHE_BAR,
++                     PCI_BASE_ADDRESS_SPACE_MEMORY |
++                     PCI_BASE_ADDRESS_MEM_PREFETCH |
++                     PCI_BASE_ADDRESS_MEM_TYPE_64,
++                     &dev->cachebar);
+ }
+ 
+ static void vumedia_pci_class_init(ObjectClass *klass, void *data)
+diff --git a/hw/display/vhost-user-media.c b/hw/display/vhost-user-media.c
+index 1ffd646db2..026d52f6ca 100644
+--- a/hw/display/vhost-user-media.c
++++ b/hw/display/vhost-user-media.c
+@@ -20,6 +20,8 @@
+ #include "qemu/error-report.h"
+ 
+ #define MAX_CAPS_LEN 4096
++#define CACHE_SIZE 1ull << 32
++
+ 
+ static const int feature_bits[] = {
+     VIRTIO_F_RING_RESET,
+@@ -291,6 +293,8 @@ static void vhost_user_media_device_realize(DeviceState *dev, Error **errp)
+ {
+     VirtIODevice *vdev = VIRTIO_DEVICE(dev);
+     VHostUserMEDIA *media = VHOST_USER_MEDIA(dev);
++    void *cache_ptr;
++    MemoryRegion *mr;
+     int ret;
+ 
+     if (!media->conf.chardev.chr) {
+@@ -304,6 +308,22 @@ static void vhost_user_media_device_realize(DeviceState *dev, Error **errp)
+ 
+     virtio_init(vdev, VIRTIO_ID_MEDIA, sizeof(struct virtio_media_config));
+ 
++    cache_ptr = mmap(NULL, CACHE_SIZE, PROT_READ,
++                         MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
++    if (cache_ptr == MAP_FAILED) {
++        error_setg(errp, "Unable to mmap blank cache");
++        return;
++    }
++    ++vdev->n_shmem_regions;
++    vdev->shmem_list = g_renew(MemoryRegion, vdev->shmem_list,
++                               vdev->n_shmem_regions);
++    mr = g_new0(MemoryRegion, 1);
++    vdev->shmem_list[vdev->n_shmem_regions - 1] = *mr;
++    memory_region_init_ram_ptr(&vdev->shmem_list[vdev->n_shmem_regions - 1],
++                               OBJECT(vdev),
++                               "virtio-media-cache",
++                               CACHE_SIZE, cache_ptr);
++
+     /* one command queue and one event queue */
+     media->vhost_dev.nvqs = 2;
+     media->vhost_dev.vqs = g_new0(struct vhost_virtqueue,
+-- 
+2.34.1
+

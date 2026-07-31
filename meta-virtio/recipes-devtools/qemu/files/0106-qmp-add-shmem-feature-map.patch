@@ -1,0 +1,35 @@
+From 92fdfd4135c295f2f326e0dc73d4c15cf51d2a9a Mon Sep 17 00:00:00 2001
+From: Albert Esteve <aesteve@redhat.com>
+Date: Mon, 17 Feb 2025 16:29:35 +0100
+Subject: [PATCH 106/113] qmp: add shmem feature map
+
+Add new vhost-user protocol
+VHOST_USER_PROTOCOL_F_SHMEM feature to
+feature map.
+
+Reviewed-by: Stefan Hajnoczi <stefanha@redhat.com>
+Signed-off-by: Albert Esteve <aesteve@redhat.com>
+
+Upstream-Status: Submitted [https://lore.kernel.org/qemu-devel/20250217164012.246727-1-aesteve@redhat.com/]
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+---
+ hw/virtio/virtio-qmp.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/hw/virtio/virtio-qmp.c b/hw/virtio/virtio-qmp.c
+index 968299fda0..e3d0a10a59 100644
+--- a/hw/virtio/virtio-qmp.c
++++ b/hw/virtio/virtio-qmp.c
+@@ -127,6 +127,9 @@ static const qmp_virtio_feature_map_t vhost_user_protocol_map[] = {
+     FEATURE_ENTRY(VHOST_USER_PROTOCOL_F_DEVICE_STATE, \
+             "VHOST_USER_PROTOCOL_F_DEVICE_STATE: Backend device state transfer "
+             "supported"),
++    FEATURE_ENTRY(VHOST_USER_PROTOCOL_F_SHMEM, \
++                "VHOST_USER_PROTOCOL_F_SHMEM: Backend shared memory mapping "
++                "supported"),
+     { -1, "" }
+ };
+ 
+-- 
+2.34.1
+
