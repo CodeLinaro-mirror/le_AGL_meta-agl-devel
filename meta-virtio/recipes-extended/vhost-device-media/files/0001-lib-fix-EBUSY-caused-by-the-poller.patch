@@ -1,0 +1,108 @@
+From ab6dc181100ae5333af5db239bafd2acd78001f9 Mon Sep 17 00:00:00 2001
+From: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+Date: Wed, 7 Oct 2026 19:14:43 +0900
+Subject: [PATCH] lib: fix EBUSY caused by the poller
+
+The v4l2r poller registered device fds with EPOLLIN during
+initialization, which could trigger vb2 read emulation and mark the
+queue busy before user configuration.
+
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+
+Upstream-Status: Pending
+---
+ lib/src/device/poller.rs | 57 ++++++++++++++++++++++++++--------------
+ 1 file changed, 37 insertions(+), 20 deletions(-)
+
+diff --git a/lib/src/device/poller.rs b/lib/src/device/poller.rs
+index 88a4abb..f5ef06a 100644
+--- a/lib/src/device/poller.rs
++++ b/lib/src/device/poller.rs
+@@ -158,6 +158,10 @@ pub struct Poller {
+     output_enabled: bool,
+     events_enabled: bool,
+ 
++    // Whether registred device has already been registred with EPOLLIN or EPOLLOUT 
++    // at least once. See `update_device_registration()`.
++    device_io_hooks_installed: bool,
++
+     // If set, incremented every time we wake up from a poll.
+     poll_wakeups_counter: Option<Arc<AtomicUsize>>,
+ }
+@@ -184,26 +188,19 @@ impl Poller {
+     pub fn new(device: Arc<Device>) -> nix::Result<Self> {
+         let epoll = Epoll::new(EpollCreateFlags::EPOLL_CLOEXEC)?;
+ 
+-        // Register our device.
+-        // There is a bug in some Linux kernels (at least 5.9 and older) where EPOLLIN
+-        // and EPOLLOUT events wont be signaled to epoll if the first call to epoll did
+-        // not include at least one of EPOLLIN or EPOLLOUT as desired events.
+-        // Make sure we don't fall into this trap by registering EPOLLIN first and doing
+-        // a dummy poll call. This call will immediately return with an error because the
+-        // CAPTURE queue is not streaming, but it will set the right hooks in the kernel
+-        // and we can now reconfigure our events to only include EPOLLPRI and have poll
+-        // working as expected.
+-        epoll.add(&device, EpollEvent::new(EpollFlags::EPOLLIN, DEVICE_ID))?;
+-        // This call should return an EPOLLERR event immediately. But it will
+-        // also ensure that the CAPTURE and OUTPUT poll handlers are registered
+-        // in the kernel for our device.
+-        epoll.wait(&mut [EpollEvent::empty()], 10u8)?;
+-        // Now reset our device events. We must keep it registered for the
+-        // workaround's effect to persist.
+-        epoll.modify(
+-            &device,
+-            &mut EpollEvent::new(EpollFlags::empty(), DEVICE_ID),
+-        )?;
++        // Register our device without asking for any event yet.
++        // 
++        // Note that EPOLLIN must *not* be requested here: `epoll_ctl()` invokes the
++        // driver's poll handler immediately, and for drivers exposing the read()
++        // interface (V4L2_CAP_READWRITE) videobuf2 reacts to an EPOLLIN request on a
++        // queue without buffers by starting its file I/O emulation, which implicitly
++        // performs REQBUFS and STREAMON. The queue is then reported as busy and any
++        // subsequent S_FMT or REQBUFS fails with EBUSY.
++        //
++        // Requesting EPOLLIN or EPOLLOUT is therefore deferred until the client
++        // actually need these events, at which point buffers have been allocated and
++        // the file I/O emulation cannot kick in. See `update_device_registration()`.
++        epoll.add(&device, EpollEvent::new(EpollFlags::empty(), DEVICE_ID))?;
+ 
+         Ok(Poller {
+             device,
+@@ -212,6 +209,7 @@ impl Poller {
+             capture_enabled: false,
+             output_enabled: false,
+             events_enabled: false,
++            device_io_hooks_installed: false,
+             poll_wakeups_counter: None,
+         })
+     }
+@@ -269,6 +267,25 @@ impl Poller {
+         if self.events_enabled {
+             epoll_flags.insert(EpollFlags::EPOLLPRI);
+         }
++        // There is a bug in some Linux kernels (at least 5.9 and older) where EPOLLIN
++        // and EPOLLOUT events won't be signaled to epoll unless they were part of the
++        // requested events when the device was added to the epoll instance: EPOLL_CTL_MOD
++        // does not run the driver's poll handler with a poll table, so the wait queues
++        // these events rely on are never registered.
++        //
++        // Work around this by re-adding the device the first time one of these events is
++        // requested. This cannot be done when the poller is created because videobuf2
++        // would start its read() emulation and mark the queue as busy, see `new()`.
++        if !self.device_io_hooks_installed
++            && epoll_flags.intersects(EpollFlags::EPOLLIN | EpollFlags::EPOLLOUT)
++        {
++            self.epoll.delete(&self.device)?;
++            self.epoll
++                .add(&self.device, EpollEvent::new(epoll_flags, DEVICE_ID))?;
++            self.device_io_hooks_installed = true;
++
++            return Ok(());
++        }
+ 
+         let mut epoll_event = EpollEvent::new(epoll_flags, DEVICE_ID);
+ 
+-- 
+2.34.1
+

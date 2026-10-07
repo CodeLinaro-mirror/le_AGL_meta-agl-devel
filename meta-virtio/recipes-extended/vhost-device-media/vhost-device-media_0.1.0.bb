@@ -14,6 +14,7 @@ SRC_URI = " \
     git://github.com/rust-vmm/vhost-device.git;name=vhost-device;protocol=https;branch=main \
     file://0001-vhost-device-media-align-mappings-to-the-host-page-s.patch \
     git://github.com/Gnurou/v4l2r.git;name=v4l2r;protocol=https;branch=master;destsuffix=v4l2r \
+    file://0001-lib-fix-EBUSY-caused-by-the-poller.patch;patchdir=${UNPACKDIR}/v4l2r \
     git://github.com/chromeos/virtio-media.git;name=virtio-media;protocol=https;branch=main;destsuffix=virtio-media \
     file://vhost-device-media.service \
     file://vhost-device-media-launcher.sh \
