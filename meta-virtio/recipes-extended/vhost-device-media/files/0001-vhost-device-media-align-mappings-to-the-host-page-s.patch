@@ -1,0 +1,84 @@
+From 7703345c07a61fdaf8629515b8cff8a64b66aeca Mon Sep 17 00:00:00 2001
+From: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+Date: Tue, 27 Oct 2026 18:32:02 +0900
+Subject: [PATCH] vhost-device-media: align mappings to the host page size
+
+At runtime, query the page size, round up the reported mapping length to
+that page size, and ensure that all mappings cover an integer multiple
+of the host page size.
+
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+
+Upstream-Status: Pending
+---
+ vhost-device-media/src/vhu_adapters.rs | 34 +++++++++++++++++++++++---
+ 1 file changed, 31 insertions(+), 3 deletions(-)
+
+diff --git a/vhost-device-media/src/vhu_adapters.rs b/vhost-device-media/src/vhu_adapters.rs
+index 2d129cd..400b1da 100644
+--- a/vhost-device-media/src/vhu_adapters.rs
++++ b/vhost-device-media/src/vhu_adapters.rs
+@@ -95,19 +95,41 @@ impl VirtioMediaEventQueue for EventQueue {
+     }
+ }
+ 
++/// Returns the page size of the host running the VMM.
++///
++/// Mappings published through `VHOST_USER_BACKEND_SHMEM_MAP` end up being
++/// registered as KVM memory slots by the VMM, and KVM requires both the guest
++/// physical address and the userspace address of a slot to be aligned to the
++/// host page size. Hosts using page sizes larger than 4KiB (for example arm64
++/// kernels built with 16KiB or 64KiB pages) therefore need the shared memory
++/// allocator to align on the actual page size instead of a hardcoded 4KiB.
++fn host_page_size() -> u64 {
++    // SAFETY: `sysconf` has no safety requirements and `_SC_PAGESIZE` is always
++    // a valid argument.
++    let page_size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
++    if page_size > 0 {
++        page_size as u64
++    } else {
++        0x1000
++    }
++}
++
+ pub struct VuBackend {
+     backend: Backend,
+     allocator: MediaAllocator,
++    page_size: u64,
+ }
+ 
+ impl VuBackend {
+     pub fn new(backend: Backend) -> std::result::Result<Self, i32> {
++        let page_size = host_page_size();
+         Ok(Self {
+             backend,
+             allocator: MediaAllocator::new(
+                 AddressRange::from_range(0, SHMEM_SIZE - 1),
+-                Some(0x1000),
++                Some(page_size),
+             )?,
++            page_size,
+         })
+     }
+ }
+@@ -120,9 +142,15 @@ impl VirtioMediaHostMemoryMapper for VuBackend {
+         offset: u64,
+         rw: bool,
+     ) -> std::result::Result<u64, i32> {
+-        let shm_offset = self.allocator.allocate(length, offset)?;
++        // The VMM truncates the mapping to a whole number of host pages before
++        // handing it over to KVM, so round the length up to keep the tail of
++        // the buffer reachable from the guest.
++        let mapping_len = length
++            .checked_next_multiple_of(self.page_size)
++            .ok_or(libc::EINVAL)?;
++        let shm_offset = self.allocator.allocate(mapping_len, offset)?;
+         let msg = VhostUserMMap {
+-            len: length,
++            len: mapping_len,
+             flags: if rw {
+                 VhostUserMMapFlags::WRITABLE.bits()
+             } else {
+-- 
+2.34.1
+

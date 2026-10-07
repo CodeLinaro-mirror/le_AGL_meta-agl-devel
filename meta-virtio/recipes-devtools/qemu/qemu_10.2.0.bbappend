@@ -14,4 +14,5 @@ SRC_URI:append = " \
     file://0111-virtio-media-add-cache_bar.patch \
     file://0112-small-adjustments-after-rebase.patch \
     file://0113-fix-references-in-vhost-media.patch \
+    file://0114-virtio-media-align-with-the-merged-upstream-implemen.patch \
 "

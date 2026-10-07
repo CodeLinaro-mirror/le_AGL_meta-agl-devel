@@ -1,0 +1,84 @@
+From ad2d969d573f3aa52e0ef3f6b0483ce9f7c77297 Mon Sep 17 00:00:00 2001
+From: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+Date: Wed, 7 Oct 2026 14:13:23 +0900
+Subject: [PATCH] virtio-media: align with the merged upstream implementation
+
+Set VHOST_USER_PROTOCOL_F_SHMEM from 20 to 22 to avoid conflicts with
+reserved feature bits 19 to 21.
+Change the return value of 'vhost_user_media_set_status()' to 0.
+Remove redundant shared memory initialization after
+'virtio_new_shmem_region()'.
+
+Signed-off-by: Yuki Teramura <teramura.yuki@jp.panasonic.com>
+
+Upstream-Status: Inappropriate [AGL specific: aligns patches taken from development branches with the merged upstream code]
+---
+ hw/display/vhost-user-media.c             | 7 ++-----
+ include/hw/virtio/vhost-user.h            | 3 ++-
+ subprojects/libvhost-user/libvhost-user.h | 4 +++-
+ 3 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/hw/display/vhost-user-media.c b/hw/display/vhost-user-media.c
+index b5eec78995..b0fb1fde5d 100644
+--- a/hw/display/vhost-user-media.c
++++ b/hw/display/vhost-user-media.c
+@@ -129,7 +129,7 @@ static int vhost_user_media_set_status(VirtIODevice *vdev, uint8_t status)
+     }
+ 
+     if (media->vhost_dev.started == should_start) {
+-        return -1;
++        return 0;
+     }
+ 
+     if (should_start) {
+@@ -295,7 +295,6 @@ static void vhost_user_media_device_realize(DeviceState *dev, Error **errp)
+     VirtIODevice *vdev = VIRTIO_DEVICE(dev);
+     VHostUserMEDIA *media = VHOST_USER_MEDIA(dev);
+     int ret;
+-    VirtioSharedMemory *shmem;
+ 
+     if (!media->conf.chardev.chr) {
+         error_setg(errp, "vhost-user-media: chardev is mandatory");
+@@ -308,9 +307,7 @@ static void vhost_user_media_device_realize(DeviceState *dev, Error **errp)
+ 
+     virtio_init(vdev, VIRTIO_ID_MEDIA, sizeof(struct virtio_media_config));
+ 
+-    shmem = virtio_new_shmem_region(vdev, 0, CACHE_SIZE);
+-    memory_region_init(&shmem->mr, OBJECT(vdev),
+-                       "virtio-media-cache", CACHE_SIZE);
++    virtio_new_shmem_region(vdev, 0, CACHE_SIZE);
+ 
+     /* one command queue and one event queue */
+     media->vhost_dev.nvqs = 2;
+diff --git a/include/hw/virtio/vhost-user.h b/include/hw/virtio/vhost-user.h
+index 7d25b919e2..88784cdcf7 100644
+--- a/include/hw/virtio/vhost-user.h
++++ b/include/hw/virtio/vhost-user.h
+@@ -33,7 +33,8 @@ enum VhostUserProtocolFeature {
+     VHOST_USER_PROTOCOL_F_SHARED_OBJECT = 18,
+     VHOST_USER_PROTOCOL_F_DEVICE_STATE = 19,
+     VHOST_USER_PROTOCOL_F_GET_VRING_BASE_INFLIGHT = 20,
+-    VHOST_USER_PROTOCOL_F_SHMEM = 21,
++    VHOST_USER_PROTOCOL_F_GPA_ADDRESSES = 21,
++    VHOST_USER_PROTOCOL_F_SHMEM = 22,
+     VHOST_USER_PROTOCOL_F_MAX
+ };
+ 
+diff --git a/subprojects/libvhost-user/libvhost-user.h b/subprojects/libvhost-user/libvhost-user.h
+index 6a2d0f9fae..a534d70771 100644
+--- a/subprojects/libvhost-user/libvhost-user.h
++++ b/subprojects/libvhost-user/libvhost-user.h
+@@ -70,7 +70,9 @@ enum VhostUserProtocolFeature {
+     /* Feature 17 reserved for VHOST_USER_PROTOCOL_F_XEN_MMAP. */
+     VHOST_USER_PROTOCOL_F_SHARED_OBJECT = 18,
+     /* Feature 19 is reserved for VHOST_USER_PROTOCOL_F_DEVICE_STATE */
+-    VHOST_USER_PROTOCOL_F_SHMEM = 20,
++    /* Feature 20 is reserved for VHOST_USER_PROTOCOL_F_GET_VRING_BASE_INFLIGHT */
++    /* Feature 21 is reserved for VHOST_USER_PROTOCOL_F_GPA_ADDRESSES */
++    VHOST_USER_PROTOCOL_F_SHMEM = 22,
+     VHOST_USER_PROTOCOL_F_MAX
+ };
+ 
+-- 
+2.34.1
+
